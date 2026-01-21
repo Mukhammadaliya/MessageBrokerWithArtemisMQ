@@ -1,0 +1,334 @@
+spring:
+  application:
+    name: message-broker  # Application name; must match the Vault path: secret/<application-name>
+
+  config:
+    import: 'optional:file:.env[.properties],optional:vault:'  # Import external configuration from Vault (optional)
+
+  cloud:
+    vault:
+      enabled: false            # Enable Spring Cloud Vault support
+      uri: https://vault.example.com:8200  # Vault server address
+      authentication: approle    # Use approle authentication for Vault
+      kv:
+        default-context: ${spring.application.name}
+      app-role:
+        role-id: ${VAULT_ROLE_ID}
+        secret-id: ${VAULT_SECRET_ID}
+
+  artemis:
+    mode: native
+    broker-url: tcp://localhost:5445
+    user: ${ARTEMIS_PRODUCER_USER}
+    password: ${ARTEMIS_PRODUCER_PASSWORD}
+    pool:
+      enabled: true
+      max-connections: 50
+      idle-timeout: 30s
+
+  servlet:
+    multipart:
+      file-size-threshold: 128KB
+      max-file-size: 50MB
+      max-request-size: 52MB
+      resolve-lazily: true
+
+# Compression settings
+server:
+  compression:
+    enabled: true
+    mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json,application/xml
+    min-response-size: 2KB
+
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+  ssl:
+    enabled: false
+
+  tomcat:
+    accept-count: 1000
+    max-connections: 10_000
+    connection-timeout: 20s
+    max-http-form-post-size: 2MB
+    threads:
+      max: 2000
+
+rocksdb: # Database settings
+  path: ./rocksdb-data
+
+s3:
+  minio:
+    url:
+    access-key:
+    secret-key:
+    bucket-name:
+  cloudflare:
+    url:
+    access-key:
+    secret-key:
+    buckets:
+      temp:
+        name:
+      permanent:
+        name:
+
+    link-expire-time: 24
+    enable-upload: true
+    temp-file-upload-uris: /artemis/api/v1/queue/b/core/m:upload_files,/artemis/api/v1/queue/b/biruni/m:upload_files
+
+oauth2:
+  providers:
+    smartup:
+      type: biruni
+      token-url: http://localhost:8081/b6/security/oauth/token
+      client-id:
+      client-secret:
+      scope: read+write
+
+management:
+  otlp:
+    metrics:
+      export:
+        step: 15s  # Interval to export metrics
+        enabled: false  # Flag to turn on/off for pushing metrics
+        url: http://localhost:4318/v1/metrics
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http:
+          server:
+            requests: true
+  server:
+    port: -1  # Disables Actuator endpoints; don't change
+
+bmb: # Biruni Message Broker
+  application-url: http://localhost:8080
+  redirect-url: http://localhost:8081/b6 # URL of the application that requests will be redirected to
+  request-pull-uri: /b/biruni/bmb/requests$pull
+  request-pull-period: 60000 # Period of time in ms to pull requests from Biruni Application
+  response-save-uri: /b/biruni/bmb/requests$save
+  username: ${BMB_USERNAME} # Username for authenticating request to Biruni Application
+  password: ${BMB_PASSWORD} # Password for authenticating request to Biruni Application
+  check-route-access-uri: /b/biruni/m$check_route_access
+  connection-timeout: 60 # Connection timeout in seconds
+  response-threshold-size: 1024 # If response size < threshold bytes, result included in /get-status response
+  callback-delay-time: 10 # Send callback delay time in seconds
+
+  request:
+    completion-wait-time: 5000 # Wait time in milliseconds before checking completion status again
+    retryable-statuses: 409,429,500 # HTTP status codes that trigger retry mechanism
+
+  jms:
+    convertor:
+      type-id-property: _type
+    template:
+      receive-timeout: 10_000 # 10 seconds receive timeout
+
+  authentication-headers:
+    - user_id
+    - filial_id
+    - lang_code
+    - project_code
+    - token
+    - authorization
+    - cookie
+
+  allowed-headers:
+    - user_id
+    - filial_id
+    - lang_code
+    - project_code
+    - token
+    - formurl
+    - cursor
+    - limit
+    - authorization
+    - content-type
+    - biruniupload
+    - filename
+    - x-www-form-urlencoded
+    - user-agent
+    - origin
+    - host
+    - x-forwarded-for
+    - x-forwarded-host
+    - x-forwarded-proto
+    - x-forwarded-port
+    - cookie
+  security:
+    content-types:
+      application:
+        - application/json
+        - application/javascript
+        - application/x-www-form-urlencoded
+      text:
+        - text/plain
+      image:
+        - image/jpeg
+        - image/png
+        - image/gif
+        - image/webp
+        - image/svg+xml
+        - image/tiff
+        - image/bmp
+        - image/x-icon
+        - image/heic
+        - image/heif
+      audio:
+        - audio/mpeg  # mp3
+        - audio/wav
+        - audio/ogg
+        - audio/midi
+        - audio/x-m4a
+        - audio/webm
+        - audio/aac
+      video:
+        - video/mp4
+        - video/mpeg
+        - video/webm
+        - video/quicktime  # mov
+        - video/x-msvideo  # avi
+        - video/x-matroska  # mkv
+        - video/3gpp
+      multipart:
+        - multipart/form-data
+
+artemis:
+  broker-name: 0.0.0.0  # broker name (broker.xml -> configuration -> core -> name)
+  jmx-url: service:jmx:rmi:///jndi/rmi://localhost:1099/jmxrmi  # URL for connecting to Artemis broker's JMX interface
+  manager:
+    username: ${ARTEMIS_MANAGER_USERNAME}  # username with artemis broker management role
+    password: ${ARTEMIS_MANAGER_PASSWORD}  # management password
+
+  addresses:
+    dlq:
+      address-name: DLQ
+      routing-types: anycast
+      queues:
+        dlq:
+          name: DLQ
+          routing-type: anycast
+
+    expiry-queue:
+      address-name: ExpiryQueue
+      routing-types: anycast
+      queues:
+        expiry-queue:
+          name: ExpiryQueue
+          routing-type: anycast
+
+    v1-default:
+      address-name: v1.general
+      routing-types: anycast
+      max-delivery-attempts: 3
+      redelivery-delay: 5000
+      redelivery-delay-multiplier: 10
+      max-size-bytes: 10485760
+      page-size-bytes: 102400
+      dead-letter-address: DLQ
+      expiry-address: ExpiryQueue
+      queues:
+        v1-default:
+          name: v1.general
+          routing-type: anycast
+          max-consumers: 20
+          consumer-concurrency: 10-20
+          ring-size: 10000
+
+    v1-media:
+      address-name: v1.file.upload
+      routing-types: anycast
+      max-delivery-attempts: 3
+      redelivery-delay: 10000
+      redelivery-delay-multiplier: 10
+      max-size-bytes: 104857600
+      page-size-bytes: 104857600
+      dead-letter-address: DLQ
+      expiry-address: ExpiryQueue
+      queues:
+        v1-media:
+          name: v1.file.upload
+          routing-type: anycast
+          max-consumers: 5
+          consumer-concurrency: 3-5
+
+    v1-integration:
+      address-name: v1.integration
+      routing-types: anycast
+      max-delivery-attempts: 3
+      redelivery-delay: 5000
+      redelivery-delay-multiplier: 10
+      max-size-bytes: 10485760
+      page-size-bytes: 102400
+      dead-letter-address: DLQ
+      expiry-address: ExpiryQueue
+      queues:
+        v1-integration:
+          name: v1.integration
+          routing-type: anycast
+          max-consumers: 10
+          consumer-concurrency: 5-10
+
+    v1-request:
+      address-name: v1.request
+      routing-types: anycast
+      max-delivery-attempts: 3
+      redelivery-delay: 500000
+      redelivery-delay-multiplier: 10
+      max-size-bytes: 10485761
+      page-size-bytes: 102400
+      dead-letter-address: DLQ
+      expiry-address: ExpiryQueue
+      queues:
+        request-send:
+          name: v1.request.send
+          routing-type: anycast
+          max-consumers: 15
+          consumer-concurrency: 10-15
+        response-load:
+          name: v1.response.load
+          routing-type: anycast
+          max-consumers: 7
+          consumer-concurrency: 5-7
+        response-save:
+          name: v1.response.save
+          routing-type: anycast
+          max-consumers: 16
+          consumer-concurrency: 12-16
+
+    dlq-file:
+      address-name: DLQ.FILE
+      routing-types: anycast
+      queues:
+        dlq-file:
+          name: DLQ.FILE
+          routing-type: anycast
+
+    expiry-queue-file:
+      address-name: ExpiryQueue.File
+      routing-types: anycast
+      queues:
+        expiry-queue-file:
+          name: ExpiryQueue.File
+          routing-type: anycast
+
+    v1-upload-file:
+      address-name: v1.upload.file
+      routing-types: anycast
+      max-delivery-attempts: 3
+      redelivery-delay: 500000
+      redelivery-delay-multiplier: 10
+      max-size-bytes: 10485761
+      page-size-bytes: 102400
+      dead-letter-address: DLQ.FILE
+      expiry-address: ExpiryQueue.File
+      queues:
+        upload-file:
+          name: v1.upload.file
+          routing-type: anycast
+          max-consumers: 15
+          consumer-concurrency: 10-15

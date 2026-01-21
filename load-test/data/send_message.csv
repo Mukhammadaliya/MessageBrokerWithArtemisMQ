@@ -1,0 +1,2 @@
+path,body
+"b/biruni/md/audit_list:table","{""p"":{""column"":[""created_on"",""user_name"",""event_name"",""filial_name"",""source_project_name"",""audit_id"",""uri"",""context_id""],""filter"":[],""sort"":[""-created_on""],""offset"":0,""limit"":50},""d"":{}}"

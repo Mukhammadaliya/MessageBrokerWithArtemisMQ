@@ -1,0 +1,74 @@
+name: messagebroker-server
+
+services:
+  # --- Artemis Broker  ---
+  artemis:
+    image: apache/activemq-artemis:2.41.0-alpine
+    restart: unless-stopped
+    ports:
+      - "8161:8161" # Artemis web console
+    volumes:
+      - ./docker-config/artemis/etc:/var/lib/artemis-instance/etc-override:ro
+      - ./docker-config/artemis/lib:/var/lib/artemis-instance/lib:ro
+      - artemis-data:/var/lib/artemis-instance
+    environment:
+      - ARTEMIS_USER=admin
+      - ARTEMIS_PASSWORD=admin
+      - ANONYMOUS_LOGIN=false
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8161/console"] # Check the web console is reachable
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # --- Main Application Service ---
+  messagebroker-app:
+    image: ghcr.io/greenwhite/messagebroker:latest
+    restart: unless-stopped
+    depends_on:
+      artemis:
+        condition: service_healthy
+    ports:
+      - "8080:8080" # Main application port
+    volumes:
+      - ./docker-config/messagebroker/.env:/app/.env:ro
+      - ./docker-config/messagebroker/application.yaml:/app/application.yaml:ro
+      - messagebroker-logs:/app/logs
+      - rocksdb-data:/app/rocksdb-data
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms512m -Xmx2g"
+
+  # --- Logging Agent Service ---
+  grafana-alloy:
+    image: grafana/alloy:latest
+    restart: unless-stopped
+    hostname: messagebroker-server
+    depends_on:
+      - messagebroker-app
+    volumes:
+      - ./docker-config/grafana-alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy/data
+      - messagebroker-logs:/logs:ro
+
+  # --- Watchtower Service (Utility) ---
+  watchtower:
+    image: containrrr/watchtower:1.7.1
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock # Required for Watchtower to interact with Docker daemon
+    environment:
+      - REPO_USER=${GITHUB_USER}
+      - REPO_PASS=${GITHUB_TOKEN}
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_POLL_INTERVAL=300 # Check every 5 minutes (300 seconds)
+      - WATCHTOWER_TIMEOUT=60s
+      - WATCHTOWER_NO_RESTART=false # Set to true if you want Watchtower to just notify, not restart
+      - TZ=Asia/Tashkent
+    command: messagebroker-app # Tell Watchtower to only watch the messagebroker-app container
+
+volumes:
+  artemis-data:
+  rocksdb-data:
+  messagebroker-logs:
+  alloy-data:

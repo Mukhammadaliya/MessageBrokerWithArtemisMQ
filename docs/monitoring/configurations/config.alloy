@@ -1,0 +1,107 @@
+logging {
+        level = "debug"
+        format = "logfmt"
+        write_to = [loki.process.alloy.receiver]
+}
+
+loki.process "alloy" {
+        stage.static_labels {
+                values = {
+                        service_name = "alloy",
+                        instance = constants.hostname,
+                        os = constants.os,
+                        architecture = constants.arch,
+                }
+        }
+        forward_to = [loki.write.greenwhite.receiver]
+}
+
+local.file_match "messagebroker_log_files" {
+  path_targets = [
+    { "__path__" = "/logs/{*.log,*.txt}", },
+  ]
+}
+
+loki.source.file "log_files" {
+  targets = local.file_match.messagebroker_log_files.targets
+  forward_to = [ loki.process.messagebroker.receiver, ]
+}
+
+loki.process "messagebroker" {
+        stage.static_labels {
+                values = {
+                        service_name = "messagebroker",
+                        instance = constants.hostname,
+                        os = constants.os,
+                        architecture = constants.arch,
+                }
+        }
+        forward_to = [loki.write.greenwhite.receiver]
+}
+
+loki.write "greenwhite" {
+  endpoint {
+    url = "http://host.docker.internal:3100/loki/api/v1/push"
+    basic_auth {
+      username = "<username>"
+      password = "<password>"
+    }
+  }
+}
+
+otelcol.receiver.otlp "default" {
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  output {
+    metrics = [otelcol.processor.attributes.tagging.input]
+  }
+}
+otelcol.processor.attributes "tagging" {
+  action {
+    key = "service_name"
+    value = "messagebroker"
+    action = "insert"
+  }
+  action {
+    key = "instance"
+    value = constants.hostname
+    action = "insert"
+  }
+  action {
+    key = "os"
+    value = constants.os
+    action = "insert"
+  }
+  action {
+    key = "architecture"
+    value = constants.arch
+    action = "insert"
+  }
+
+  output {
+    metrics = [otelcol.exporter.prometheus.default.input]
+  }
+}
+
+otelcol.exporter.prometheus "default" {
+  // Export metrics in Prometheus format
+  forward_to = [prometheus.remote_write.greenwhite.receiver]
+}
+
+prometheus.exporter.unix "linux" {}
+
+prometheus.scrape "default" {
+  forward_to = [prometheus.remote_write.greenwhite.receiver]
+  targets = prometheus.exporter.unix.linux.targets
+}
+
+prometheus.remote_write "greenwhite" {
+  endpoint {
+    url = "http://host.docker.internal:9090/api/v1/write"
+    basic_auth {
+      username = "<username>"
+      password = "<password>"
+    }
+  }
+}

@@ -1,0 +1,2 @@
+path,param,file_path,parameter_name,type
+"b/biruni/md/user+edit:save","{""user_id"":""120"",""name"":""Someone new"",""login"":""ok"",""state"":""A"",""manager_id"":"""",""timezone_code"":"""",""code"":"""",""phone"":"""",""photo_sha"":""\u00000"",""gender"":""M"",""email"":""ok@mail.ru"",""role_id"":[""100""],""filial_id"":[""102""]}","D:\test\data\media\amongus.png","file[0]","image/png"
